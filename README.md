@@ -1,6 +1,6 @@
 # aseprite-cn-builder
 
-一键构建**简体中文版 Aseprite** 的 GitHub Actions 仓库，基于 [a1393323447/aseprite-builder](https://github.com/a1393323447/aseprite-builder) 改造（[DQMT/aseprite-builder](https://github.com/DQMT/aseprite-builder) 只是该项目的未改动 fork，本项目直接以原始项目为上游）。
+一键构建**简体中文版 Aseprite** 的 GitHub Actions 仓库，基于 [a1393323447/aseprite-builder](https://github.com/a1393323447/aseprite-builder) 改造。
 
 与上游相比，本仓库构建出的三平台压缩包**首次启动**就自动具备：
 
@@ -150,6 +150,6 @@ python3 -m unittest discover -s tests -v
 
 ## 七、许可与致谢
 
-- 本项目基于 [a1393323447/aseprite-builder](https://github.com/a1393323447/aseprite-builder)（MIT License，Copyright (c) 2023 朕与将军解战袍）改造，沿用 MIT License，见 [`LICENSE`](LICENSE)。[DQMT/aseprite-builder](https://github.com/DQMT/aseprite-builder) 是原项目的未改动 fork，本项目以原始项目 a1393323447/aseprite-builder 作为改造基础。
+- 本项目基于 [a1393323447/aseprite-builder](https://github.com/a1393323447/aseprite-builder)（MIT License，Copyright (c) 2023 朕与将军解战袍）改造，沿用 MIT License，见 [`LICENSE`](LICENSE)。
 - 汉化语言包与中文像素主题来自 [J-11/Aseprite-Simplified-Chinese](https://github.com/J-11/Aseprite-Simplified-Chinese)，版权归原作者所有；主题基于 Aseprite 官方主题（CC-BY-4.0）修改。
 - Aseprite 版权归 Igara Studio S.A. / David Capello 所有；本仓库只提供构建脚本，不分发 Aseprite 源码或二进制。使用构建产物须遵守 [Aseprite EULA](https://github.com/aseprite/aseprite/blob/main/EULA.txt)。
