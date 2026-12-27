@@ -30,11 +30,7 @@
 
 打开仓库的 **Releases** 页面，下载对应平台的 ZIP（如果还没有发布包，先按方式二或方式三触发一次构建）。
 
-> **EULA 提醒**：发布资产是受 Aseprite EULA 约束的软件副本；请仅在个人范围内下载使用，下载完成后及时删除 Release 中的构建产物，不要二次分发。
-
 ### 方式二：Fork 后手动触发（推荐）
-
-> **EULA 提醒**：Fork 后触发构建会自动把 ZIP 上传到 Release / Artifacts。为遵守 Aseprite EULA 的"不得向第三方分发"要求，**强烈建议将 Fork 仓库设为 Private**；如果 Fork 是公开的，请在下载后立即删除本次生成的 Release 与 Artifacts，且不要分享下载链接。
 
 1. Fork 本仓库。
 2. 在 Fork 仓库的 **Actions** 页面启用工作流 **Build and release Aseprite (简体中文)**；如果需要 Intel Mac 版本，也启用 **Build and release Aseprite (macOS x86 · 简体中文)**。
@@ -52,8 +48,6 @@
 ### 方式三：Push 触发自动构建并发布
 
 向 `main` 分支推送对 `BuildLog.md` 的修改，会自动构建全平台并发布 Release（与上游行为一致）。想重新构建最新正式版 Aseprite 时，往 `BuildLog.md` 追加一行即可。
-
-> **EULA 提醒**：自动发布同样会把构建产物公开到 Release。公开仓库推送前请确认你接受产物被他人下载的风险；如需避免公开分发，请改用 Private 仓库触发构建，并在使用后删除发布资产。
 
 ---
 
