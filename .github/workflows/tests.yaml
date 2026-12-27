@@ -1,0 +1,17 @@
+name: Unit tests
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  unittest:
+    name: Run Python regression tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run unittest suite
+        run: python3 -m unittest discover -s tests -v

@@ -1,0 +1,216 @@
+name: Build and release Aseprite (macOS x86 · 简体中文)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'BuildLog.md'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 发布到 GitHub Releases（取消勾选则只上传 Actions Artifacts 供验证）
+        type: boolean
+        required: true
+        default: true
+
+env:
+  BUILD_TYPE: Release
+  # 汉化相关配置：语言与主题 id 必须与 J-11 汉化包中的声明一致。
+  CN_LANGUAGE_ID: sChinese
+  CN_THEME_ID: aseprite-theme-pixel
+  # 汉化资源来源：https://github.com/J-11/Aseprite-Simplified-Chinese (1.3-rc1)
+  # 更新汉化时，同时修改本文件与 build_and_release.yaml 顶部的这四项。
+  CN_LANGUAGE_URL: https://github.com/J-11/Aseprite-Simplified-Chinese/releases/download/1.3-rc1/Aseprite.1.3rc1.aseprite-extension
+  CN_LANGUAGE_SHA256: 716a12b41d9bde73a89e32da29c037aa6c02a18b892e59d1dc6f0521347377d9
+  CN_THEME_URL: https://github.com/J-11/Aseprite-Simplified-Chinese/releases/download/1.3-rc1/zhuti-xiangsu.aseprite-extension
+  CN_THEME_SHA256: ab6dea7ce5ea377ddc2dccd1aee12b7f9b19a6b23ad33eceb99f51194e029e46
+
+jobs:
+  fetch-aseprite-info:
+    name: Fetch deps info
+    runs-on: ubuntu-latest
+    outputs:
+      download-link: ${{ steps.aseprite-link.outputs.download-link }}
+      release-tag: ${{ steps.aseprite-link.outputs.release-tag }}
+    steps:
+      - name: Fetch Aseprite release link
+        id: aseprite-link
+        uses: a1393323447/fetch-release@main
+        with:
+            group: aseprite
+            repo: aseprite
+            match: Aseprite-.*?-Source.zip
+
+  create-release:
+    name: Create Release
+    runs-on: ubuntu-latest
+    needs: fetch-aseprite-info
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.publish }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ncipollo/release-action@v1.21.0
+        with:
+          tag: ${{ needs.fetch-aseprite-info.outputs.release-tag }}
+          body: Aseprite-${{ needs.fetch-aseprite-info.outputs.release-tag }}
+          skipIfReleaseExists: true
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+  build-aseprite:
+    name: Build Aseprite
+    needs: [fetch-aseprite-info, create-release]
+    if: >-
+      ${{ !cancelled() && needs.fetch-aseprite-info.result == 'success' &&
+          (needs.create-release.result == 'success' ||
+           (github.event_name == 'workflow_dispatch' && !inputs.publish &&
+            needs.create-release.result == 'skipped')) }}
+    permissions:
+      contents: write
+    runs-on: ${{ matrix.os }}
+    strategy:
+        matrix:
+          os: [ macos-15-intel ]
+        fail-fast: false
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Aseprite
+        shell: bash
+        run: |
+          git clone --recurse-submodules -j8 https://github.com/aseprite/aseprite --branch ${{ needs.fetch-aseprite-info.outputs.release-tag }}
+      - name: Apply Simplified Chinese defaults
+        shell: python
+        env:
+          CN_PREF_XML: aseprite/data/pref.xml
+        run: |
+          import os, runpy
+          script = os.path.join(os.environ["GITHUB_WORKSPACE"], ".github", "scripts", "apply-cn-defaults.py")
+          runpy.run_path(script, run_name="__main__")
+      - name: Download Simplified Chinese language and pixel theme
+        shell: python
+        env:
+          CN_CACHE_DIR: ${{ runner.temp }}/aseprite-cn
+        run: |
+          import os, runpy
+          script = os.path.join(os.environ["GITHUB_WORKSPACE"], ".github", "scripts", "fetch-cn-resources.py")
+          runpy.run_path(script, run_name="__main__")
+      - name: Install Skia
+        working-directory: aseprite
+        shell: bash
+        run: |
+          wget https://github.com/aseprite/skia/releases/download/m124-08a5439a6b/Skia-macOS-Release-x64.zip
+          unzip Skia-macOS-Release-x64.zip -d skia
+      - uses: aseprite/get-ninja@main
+      - name: Generating Makefiles
+        shell: bash
+        working-directory: aseprite
+        run: |
+          export enable_ccache=off
+          export laf_backend=skia
+          export enable_scripting=on
+
+          export skia_arch=x64
+
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }} \
+            -DCMAKE_OSX_ARCHITECTURES=x86_64 \
+            -DCMAKE_OSX_SYSROOT=macosx \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=10.9 \
+            -DENABLE_TESTS=OFF \
+            -DENABLE_I18N_STRINGS=ON \
+            -DENABLE_SCRIPTING=$enable_scripting \
+            -DENABLE_CCACHE=$enable_ccache \
+            -DLAF_BACKEND=$laf_backend \
+            -DSKIA_DIR=$(realpath skia) \
+            -DOPENSSL_USE_STATIC_LIBS=ON \
+            -DSKIA_LIBRARY_DIR=$(realpath skia/out/Release-$skia_arch)
+      - name: Compiling
+        shell: bash
+        working-directory: aseprite
+        run: |
+          cd build && ninja
+      - name: Clean Up Build folder
+        working-directory: aseprite/build/bin
+        shell: bash
+        run: find . -mindepth 1 ! \( -name 'aseprite' -o -name 'aseprite.exe' -o -name 'data' -prune -o -name 'Aseprite.app' -prune \) -exec rm -rf {} +
+      - name: Verify bundled translations
+        working-directory: aseprite/build/bin
+        shell: bash
+        run: |
+          data_dir=data
+          if [[ "$RUNNER_OS" == "macOS" ]]; then
+            data_dir=Aseprite.app/Contents/Resources/data
+          fi
+          strings_dir="$data_dir/strings.git"
+
+          translation_found=false
+          for translation in "$strings_dir"/*.ini; do
+            if [[ "${translation##*/}" != en.ini && -f "$translation" ]] &&
+                grep -Eq '^[[:space:]]*\[[^]]+\]' "$translation"; then
+              translation_found=true
+              break
+            fi
+          done
+          if [[ "$translation_found" != true ]]; then
+            echo "No non-English translation content found in $strings_dir" >&2
+            exit 1
+          fi
+
+          # Keep translations and licensing files; omit only Git metadata.
+          rm -rf "$strings_dir/.git"
+      - name: Install Simplified Chinese language and pixel theme
+        working-directory: aseprite/build/bin
+        shell: python
+        env:
+          CN_DATA_DIR: Aseprite.app/Contents/Resources/data
+          CN_LANGUAGE_EXT: ${{ runner.temp }}/aseprite-cn/language.aseprite-extension
+          CN_THEME_EXT: ${{ runner.temp }}/aseprite-cn/theme.aseprite-extension
+        run: |
+          import os, runpy
+          script = os.path.join(os.environ["GITHUB_WORKSPACE"], ".github", "scripts", "install-cn-resources.py")
+          runpy.run_path(script, run_name="__main__")
+      - name: Verify Simplified Chinese build
+        working-directory: aseprite/build
+        shell: python
+        env:
+          CN_DATA_DIR: bin/Aseprite.app/Contents/Resources/data
+        run: |
+          import os, runpy
+          script = os.path.join(os.environ["GITHUB_WORKSPACE"], ".github", "scripts", "verify-cn-build.py")
+          runpy.run_path(script, run_name="__main__")
+      - name: Make portable zip
+        working-directory: aseprite/build/bin
+        shell: bash
+        run: |
+          {
+            echo '# This file is here so Aseprite behaves as a portable program'
+            echo '[general]'
+            echo "language = $CN_LANGUAGE_ID"
+            echo
+            echo '[theme]'
+            echo "selected = $CN_THEME_ID"
+          } > aseprite.ini
+      - name: Package and verify macOS archive
+        timeout-minutes: 10
+        working-directory: aseprite/build/bin
+        shell: bash
+        env:
+          ARCHIVE_NAME: Aseprite-${{ needs.fetch-aseprite-info.outputs.release-tag }}-macOS-x86.zip
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/package-macos.sh" "$ARCHIVE_NAME"
+      - name: Upload validation artifact
+        if: ${{ github.event_name == 'workflow_dispatch' && !inputs.publish }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: Aseprite-${{ needs.fetch-aseprite-info.outputs.release-tag }}-macOS-x86-${{ runner.arch }}-attempt${{ github.run_attempt }}
+          path: aseprite/build/bin/Aseprite-${{ needs.fetch-aseprite-info.outputs.release-tag }}-macOS-x86.zip
+          if-no-files-found: error
+          compression-level: 0
+      - name: Upload release
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.publish }}
+        uses: svenstaro/upload-release-action@v2
+        with:
+          repo_token: ${{ secrets.GITHUB_TOKEN }}
+          file: aseprite/build/bin/Aseprite-${{ needs.fetch-aseprite-info.outputs.release-tag }}-macOS-x86.zip
+          asset_name: Aseprite-${{ needs.fetch-aseprite-info.outputs.release-tag }}-macOS-x86.zip
+          tag: ${{ needs.fetch-aseprite-info.outputs.release-tag }}
