@@ -1,6 +1,6 @@
 # aseprite-cn-builder
 
-一键构建**简体中文版 Aseprite** 的 GitHub Actions 仓库，基于 [DQMT/aseprite-builder](https://github.com/DQMT/aseprite-builder) 改造。
+一键构建**简体中文版 Aseprite** 的 GitHub Actions 仓库，基于 [a1393323447/aseprite-builder](https://github.com/a1393323447/aseprite-builder) 改造（[DQMT/aseprite-builder](https://github.com/DQMT/aseprite-builder) 只是该项目的未改动 fork，本项目直接以原始项目为上游）。
 
 与上游相比，本仓库构建出的三平台压缩包**首次启动**就自动具备：
 
@@ -16,13 +16,25 @@
 
 ## 一、直接下载 / 一键构建
 
+> **⚠️ 构建前必读：Aseprite EULA 规则（非常重要）**
+>
+> Aseprite 采用专有 [Aseprite EULA](https://github.com/aseprite/aseprite/blob/main/EULA.txt)（并非开源许可证），本仓库的构建流程同样受其约束：
+>
+> 1. **仅限个人使用**：EULA 允许为个人目的编译、修改源码（第 1、2(g) 条），但**禁止向任何第三方分发 Aseprite 软件副本**（第 2(b) 条 "Distribution. You may not distribute copies of the SOFTWARE PRODUCT to third parties."）。因此通过本仓库构建出的 ZIP / 解压后的程序**只能自己使用，不得重新打包、公开分享、上传网盘、做镜像或提供给他人下载**。
+> 2. **不要公开传播构建产物**：公开仓库的 Actions Artifacts 与 Release 资产对所有人可见，等同于公开分发。触发构建时请把仓库 / Fork 设为 **Private**（或使用取消勾选的"不发布到 GitHub Releases"并注意 Artifact 可见性），**下载完成后及时删除 Release 资产与 Actions Artifacts**。
+> 3. **不得移除版权声明**：请保留软件内的版权声明（EULA 第 2(a) 条）。
+> 4. **不得反向工程**：禁止对构建产物进行反向工程、反编译或反汇编（EULA 第 2(c) 条）。
+> 5. **责任自负**：使用本仓库构建的产物即表示你已阅读并同意 Aseprite EULA；如不同意，请不要构建或使用。
+
 ### 方式一：直接下载发布包
 
 打开仓库的 **Releases** 页面，下载对应平台的 ZIP（如果还没有发布包，先按方式二或方式三触发一次构建）。
 
-> 发布资产受 Aseprite EULA 约束：下载完成后请及时删除 Release 中的构建产物，不要二次分发。
+> **EULA 提醒**：发布资产是受 Aseprite EULA 约束的软件副本；请仅在个人范围内下载使用，下载完成后及时删除 Release 中的构建产物，不要二次分发。
 
 ### 方式二：Fork 后手动触发（推荐）
+
+> **EULA 提醒**：Fork 后触发构建会自动把 ZIP 上传到 Release / Artifacts。为遵守 Aseprite EULA 的"不得向第三方分发"要求，**强烈建议将 Fork 仓库设为 Private**；如果 Fork 是公开的，请在下载后立即删除本次生成的 Release 与 Artifacts，且不要分享下载链接。
 
 1. Fork 本仓库。
 2. 在 Fork 仓库的 **Actions** 页面启用工作流 **Build and release Aseprite (简体中文)**；如果需要 Intel Mac 版本，也启用 **Build and release Aseprite (macOS x86 · 简体中文)**。
@@ -40,6 +52,8 @@
 ### 方式三：Push 触发自动构建并发布
 
 向 `main` 分支推送对 `BuildLog.md` 的修改，会自动构建全平台并发布 Release（与上游行为一致）。想重新构建最新正式版 Aseprite 时，往 `BuildLog.md` 追加一行即可。
+
+> **EULA 提醒**：自动发布同样会把构建产物公开到 Release。公开仓库推送前请确认你接受产物被他人下载的风险；如需避免公开分发，请改用 Private 仓库触发构建，并在使用后删除发布资产。
 
 ---
 
@@ -131,13 +145,17 @@ python3 -m unittest discover -s tests -v
 
 - **Linux 构建环境**：固定使用 `ubuntu-24.04`（`ubuntu-latest` 迁移到 Ubuntu 26.04 后，Aseprite 内置 libarchive 的静态 OpenSSL 依赖会导致链接失败）。打包前会用全新的临时 `HOME`、`XDG_CONFIG_HOME`、`ASEPRITE_USER_FOLDER` 运行 `aseprite --version` 做冒烟测试，它只验证构建产物能否启动，不等同于完整 GUI 或各发行版兼容性测试。
 - **macOS 签名**：打包脚本只做 ad-hoc 签名并验证解压后的 `--version`，不测试访达 / GUI 启动，也不代表 Gatekeeper 信任。
-- **EULA**：Aseprite 采用 [Aseprite EULA](https://github.com/aseprite/aseprite/blob/main/EULA.txt)，其中限制向第三方分发软件副本。请仅在个人范围内使用构建产物，下载后删除 Release 中的资产。
+- **EULA（请务必遵守）**：Aseprite 使用专有 [Aseprite EULA](https://github.com/aseprite/aseprite/blob/main/EULA.txt)，而非开源许可证。其中：
+  - 第 2(b) 条明确**禁止向第三方分发软件副本**（"You may not distribute copies of the SOFTWARE PRODUCT to third parties."）；
+  - 第 2(g) 条只允许出于**个人目的**编译和修改源码，或向 Aseprite 官方提交贡献；
+  - 第 2(a)、2(c) 条分别禁止移除版权声明与反向工程。
+  因此本仓库构建出的 ZIP / 可执行文件仅限**个人自用**，不得公开分享、重新分发或以任何形式提供给第三方；下载后请删除 Release 资产与 Actions Artifacts。本仓库只提供构建脚本，不分发 Aseprite 源码或二进制，构建与使用产生的合规责任由使用者自行承担。
 - **第三方资源**：汉化作者若删除或更换其 Release 资产，需要按第四节更新下载地址并重新触发构建。
 
 ---
 
 ## 七、许可与致谢
 
-- 本项目基于 [DQMT/aseprite-builder](https://github.com/DQMT/aseprite-builder)（MIT License，Copyright (c) 2023 朕与将军解战袍）改造，沿用 MIT License，见 [`LICENSE`](LICENSE)。
+- 本项目基于 [a1393323447/aseprite-builder](https://github.com/a1393323447/aseprite-builder)（MIT License，Copyright (c) 2023 朕与将军解战袍）改造，沿用 MIT License，见 [`LICENSE`](LICENSE)。[DQMT/aseprite-builder](https://github.com/DQMT/aseprite-builder) 是原项目的未改动 fork，本项目以原始项目 a1393323447/aseprite-builder 作为改造基础。
 - 汉化语言包与中文像素主题来自 [J-11/Aseprite-Simplified-Chinese](https://github.com/J-11/Aseprite-Simplified-Chinese)，版权归原作者所有；主题基于 Aseprite 官方主题（CC-BY-4.0）修改。
-- Aseprite 版权归 Igara Studio S.A. / David Capello 所有；本仓库只提供构建脚本，不分发 Aseprite 源码或二进制。
+- Aseprite 版权归 Igara Studio S.A. / David Capello 所有；本仓库只提供构建脚本，不分发 Aseprite 源码或二进制。使用构建产物须遵守 [Aseprite EULA](https://github.com/aseprite/aseprite/blob/main/EULA.txt)。
